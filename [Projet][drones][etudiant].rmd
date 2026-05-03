@@ -1,0 +1,255 @@
+---
+title: "Projet – Analyse des opérations de maintenance"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+rm(list = ls())
+#print(Maintenance_Drones_Militaires@Id_Drone)
+```
+
+```{r}
+library(readxl)
+library(dplyr)
+library(ggplot2)
+library(janitor)
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# 1. Importation des données
+
+On dispose d’un fichier Excel contenant trois onglets : - Interventions - Drones - Systèmes
+
+Importer ces données dans R.
+
+```{r}
+file_path <- "Maintenance_Drones_Militaires.xlsx"
+
+# Importation des onglets
+interventions <- read_excel(file_path, sheet = "Interventions")
+drones        <- read_excel(file_path, sheet = "Drones")
+systemes      <- read_excel(file_path, sheet = "Systèmes")
+
+# Aperçu de la structure
+head(drones)
+```
+
+# 2. Nettoyage des données
+
+-   Vérifier les types de variables
+-   Traiter les valeurs manquantes si nécessaire
+-   Harmoniser les noms de variables
+
+```{r}
+# Nettoyage des noms
+interventions <- clean_names(interventions)
+drones <- clean_names(drones)
+systemes <- clean_names(systemes)
+
+# Aucune valeur n'est a NA donc rien a nettoyer
+colSums(is.na(interventions))
+colSums(is.na(drones))
+colSums(is.na(systemes))
+
+# Conversion en facteurs des variables qualitatives clés
+interventions$type_maintenance <- as.factor(interventions$type_maintenance)
+interventions$gravite_panne <- as.factor(interventions$gravite_panne)
+interventions$statut_intervention <- as.factor(interventions$statut_intervention)
+```
+
+# 3. Analyse exploratoire
+
+## 3.1 Gravité des pannes
+
+Étudier la répartition des niveaux de gravité.
+
+```{r}
+# Repartition simple
+table(interventions$gravite_panne)
+barplot(table(interventions$gravite_panne), col = "steelblue", main = "Repartition de la gravite")
+```
+
+## 3.2 Coûts des interventions
+
+Analyser la distribution des coûts totaux.
+
+```{r}
+summary(interventions$cout_total)
+hist(interventions$cout_total,
+     col = "gray",
+     main = "Distribution des couts totaux",
+     ylab = "Frequence",
+     xlab = "Euros")
+```
+
+## 3.3 Coût selon type de maintenance
+
+Comparer les coûts selon les types de maintenance.
+
+```{r}
+# Comparaison des couts par type
+boxplot(cout_total ~ type_maintenance,
+        xlab = "Type de maintenance",
+        ylab = "Cout total",
+        data = interventions,
+        col = c("tomato", "lightblue"),
+        main = "Cout total par type de maintenance")
+```
+
+## 3.4 Durée des interventions
+
+Étudier la distribution des durées.
+
+```{r}
+hist(interventions$duree_intervention_heures,
+     breaks = 30,
+     col = "seagreen", 
+     main = "Distribution des durées",
+     ylab = "Frequence",
+     xlab = "Heures")
+```
+
+## 3.5 Analyse par système
+
+Analyser les interventions selon les systèmes.
+
+```{r}
+# Jointure temporaire pour avoir les noms des systèmes
+interv_sys <- interventions %>% left_join(systemes, by = "id_systeme")
+
+# Fréquence par système
+tab_sys <- sort(table(interv_sys$nom_systeme),
+                decreasing = TRUE)
+
+dotchart(tab_sys, main = "Nombre d'interventions par systeme")
+```
+
+# 4. Analyse statistique
+
+## 4.1 Test de normalité
+
+Tester la normalité de certaines variables.
+
+```{r}
+# Historigramme de la durree des interventions
+h <- hist(interventions$duree_intervention_heures,
+          breaks = 20,
+          col = "lightblue", 
+          main = "Comparaison Durées vs Courbe Normale",
+          xlab = "Heures",
+          freq = FALSE)
+
+# Generation d'une courbe normale théorique
+x_values <- seq(min(interventions$duree_intervention_heures), 
+                max(interventions$duree_intervention_heures), length = 100)
+y_values <- dnorm(x_values, mean = mean(interventions$duree_intervention_heures), 
+                  sd = sd(interventions$duree_intervention_heures))
+
+# Superposition de la courbe en rouge
+lines(x_values, y_values, col = "red", lwd = 2)
+```
+
+## 4.2 Intervalle de confiance
+
+Construire un intervalle de confiance pour le coût moyen.
+
+```{r}
+# IC à 95% pour le cout moyen
+t.test(interventions$cout_total)$conf.int
+```
+
+## 4.3 Comparaison des coûts
+
+Comparer les coûts selon différents groupes.
+
+```{r}
+# Calcul des moyennes par groupe pour l'interpretation
+aggregate(cout_total ~ type_maintenance, data = interventions, mean)
+```
+
+## 4.4 Dépendance entre variables
+
+Étudier la dépendance entre variables qualitatives.
+
+```{r}
+# Creation du tableau de contingence
+# Il permet de voir la frequence de chaque combinaison
+tableau_croise <- table(interventions$gravite_panne, 
+                        interventions$type_maintenance)
+print(tableau_croise)
+
+# ---------------------------------- #
+# NOTES POUR ADRIEN F. (A RETIRER AVANT SUBMISSION) :
+# On regarde si la "silhouette" des types de maintenance change selon la gravité
+# Si les formes des barres sont différentes, il y a dependance.
+# ---------------------------------- #
+
+barplot(tableau_croise, 
+        beside = TRUE, 
+        col = c("red", "orange", "green"),
+        main = "Repartition de la gravite par type de maintenance",
+        xlab = "Type de Maintenance", 
+        ylab = "Nombre d'interventions",
+        legend.text = rownames(tableau_croise),
+        args.legend = list(x = "topright", bty = "n", title = "Gravité"))
+```
+
+# 5. Analyse avancée
+
+## 5.1 Fusion des données
+
+Fusionner les trois tables si nécessaire.
+
+```{r}
+# Fusion des interventions avec les drones (par id_drone) 
+# puis avec les systèmes (par id_systeme)
+df_final <- interventions %>%
+  left_join(drones, by = "id_drone") %>%
+  left_join(systemes, by = "id_systeme")
+
+# Verification de la table finale
+head(df_final)
+```
+
+## 5.2 Modélisation
+
+Construire un modèle expliquant le coût ou la durée des interventions.
+
+```{r}
+# Graphique montrant la relation entre Duree et Cout
+plot(df_final$duree_intervention_heures, df_final$cout_total, 
+     col = rgb(0,0,1,0.2), pch = 19,
+     main = "Modele de prédiction des couts",
+     xlab = "Durée de l'intervention (Heures)", 
+     ylab = "Coût Total (€)")
+
+# Ajout de la droite de regression
+abline(lm(cout_total ~ duree_intervention_heures,
+          data = df_final),
+          col = "red",
+          lwd = 2)
+```
+
+# 6. Interprétation
+
+Rédiger une interprétation des résultats obtenus :
+
+-   tendances observées
+-   relations entre variables
+-   recommandations possibles
+
+------------------------------------------------------------------------
+
+# 📌 CONSIGNES IMPORTANTES
+
+-   Travail à rendre sous format R Markdown (.Rmd)
+-   Code reproductible et propre
+-   Graphiques lisibles et commentés
+-   Résultats interprétés dans le contexte métier
