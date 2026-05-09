@@ -142,8 +142,9 @@ Tester la normalité de certaines variables.
 h <- hist(interventions$duree_intervention_heures,
           breaks = 20,
           col = "lightblue", 
-          main = "Comparaison Durées vs Courbe Normale",
+          main = "Comparaison durees et courbe normale",
           xlab = "Heures",
+          ylab = "Densite",
           freq = FALSE)
 
 # Generation d'une courbe normale théorique
@@ -223,12 +224,12 @@ head(df_final)
 Construire un modèle expliquant le coût ou la durée des interventions.
 
 ```{r}
-# Graphique montrant la relation entre Duree et Cout
+# Graphique montrant la relation entre duree et cout
 plot(df_final$duree_intervention_heures, df_final$cout_total, 
      col = rgb(0,0,1,0.2), pch = 19,
-     main = "Modele de prédiction des couts",
-     xlab = "Durée de l'intervention (Heures)", 
-     ylab = "Coût Total (€)")
+     main = "Modele de prediction des couts",
+     xlab = "Duree de l'intervention (Heures)", 
+     ylab = "Cuût Total (€)")
 
 # Ajout de la droite de regression
 abline(lm(cout_total ~ duree_intervention_heures,
